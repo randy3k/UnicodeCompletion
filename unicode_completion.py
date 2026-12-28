@@ -47,7 +47,8 @@ class UnicodeListener(UnicodeCompletionMixin, sublime_plugin.EventListener):
 
         elif key == 'unicode_completion_has_matches':
             prefix = self.look_command_backward(view, pt)
-            return (prefix is not None) == operand
+            has_matches = bool(prefix) and any(s[0].startswith(prefix) for s in symbols)
+            return has_matches == operand
 
         return None
 
@@ -61,15 +62,18 @@ class UnicodeCompletionInsertBestCompletion(UnicodeCompletionMixin, sublime_plug
 
         if not next_completion:
             prefix = self.look_command_backward(view, pt)
+            if not prefix:
+                return
             region = sublime.Region(view.sel()[0].begin()-len(prefix), view.sel()[0].begin())
             exact_match = [s[1] for s in symbols if s[0] == prefix]
             self.completions = exact_match + \
                     list(set([s[1] for s in symbols if s[0].startswith(prefix) and s[0] != prefix]))
-            view.replace(edit, region, self.completions[0])
+            if self.completions:
+                view.replace(edit, region, self.completions[0])
         else:
             region = sublime.Region(view.sel()[0].begin()-1, view.sel()[0].begin())
             prev_char = view.substr(region)
-            if prev_char in self.completions:
+            if prev_char in getattr(self, 'completions', ()):
                 prev_index = self.completions.index(prev_char)
                 next_index = prev_index + 1 if prev_index < len(self.completions) - 1 else 0
                 for sel in reversed(view.sel()):
